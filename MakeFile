@@ -1,0 +1,21 @@
+CXX      = cl
+CXXFLAGS = /nologo /std:c++17 /O2 /MD /EHsc /W3 /D_CRT_SECURE_NO_WARNINGS /Isrc /Ilibs/include
+TARGET   = ALM.exe
+LDLIBS   = /link /LIBPATH:libs/lib raylib.lib opengl32.lib gdi32.lib winmm.lib user32.lib shell32.lib legacy_stdio_definitions.lib ucrt.lib
+
+# Automatically includes main.cpp plus any .cpp files you add inside src subfolders
+SRCS     = src/main.cpp $(wildcard src/*/*.cpp)
+
+all: $(TARGET)
+
+$(TARGET): $(SRCS) $(wildcard src/*.h src/*/*.h)
+	$(CXX) $(CXXFLAGS) $(SRCS) /Fe:$@ $(LDLIBS)
+	del /Q *.obj *.ilk *.pdb src\*.pdb 2>nul
+
+run: $(TARGET)
+	$(TARGET)
+
+clean:
+	del /Q $(TARGET) *.obj *.ilk *.pdb *.asm src\*.pdb 2>nul
+
+.PHONY: all run clean
