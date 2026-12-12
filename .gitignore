@@ -1,0 +1,5 @@
+ALM.exe
+src/*.pdb
+src/*.ilk
+src/*.obj
+src/*.exe

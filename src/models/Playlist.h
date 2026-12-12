@@ -11,7 +11,7 @@ private:
     int PlayCount;
 
 public:
-    Song(std::string _Title, std::string _Artist, std::string _FilePath, std::string _Duration, int _PlayCount = 0) : Title(_Title), Artist(_Artist), FilePath(_FilePath), Duration(_Duration), PlayCount(_PlayCount) {}
+    Song(std::string _Title = "Unknown", std::string _Artist = "Unknown", std::string _FilePath = "Unknown", std::string _Duration = "00:00", int _PlayCount = 0) : Title(_Title), Artist(_Artist), FilePath(_FilePath), Duration(_Duration), PlayCount(_PlayCount) {}
     std::string GetTitle() const { return Title; }
     std::string GetArtist() const { return Artist; }
     std::string GetFilePath() const { return FilePath; }
