@@ -5,6 +5,9 @@
 #include "data_structures/stackarray.h"
 #include "data_structures/stacksll.h"
 #include "data_structures/queuesll.h"
+#include "data_structures/heap.h"
+#include "data_structures/hashmap.h"
+#include "data_structures/avltree.h"
 
 using namespace std;
 
@@ -112,4 +115,47 @@ int main()
         pls2.Peek().Display();
         pls2.DeQueue();
     }
+
+
+    cout << "\n\nHeap testing" << endl;
+    cout << "\n\nMinHeap testing" << endl;
+    MinHeap<Song> h1(4);
+    cout << h1.IsEmpty() << endl;
+    Song i;
+    i = h1.ExtractMin();
+    i.Display();
+    h1.insert(30, Song("Alvida Alvida", "Nabeel Shaukat Ali", "/path/to/AlvidaAlvida.mp3", "6:10"));
+    h1.PeekMin();
+    h1.insert(20, Song("Har Baar", "Murtaza Qizilbash & Samar Jafri", "/path/to/HarBaar.mp3", "3:20"));
+    h1.insert(20, Song("GalSun", "Sabaat Batin", "/path/to/Galsun.mp3", "2:58"));
+    h1.insert(20, Song("Alfaaz", "Hamza Malik & Zain Zohaib", "/path/to/Alfaaz.mp3", "3:15"));
+    h1.insert(20, Song("Hum", "Murtaza Qizilbash", "/path/to/Hum.mp3", "3:42"));
+    h1.PeekMin();
+    h1.ExtractMin();
+    i = h1.ExtractMin();
+    i.Display();
+    h1.insert(40, Song("Khasara", "Abdul Hannan & Samar Jafri", "/path/to/Khasara.mp3", "3:28"));
+    h1.insert(35, Song("Jhol", "Maanu & Annural Khalid", "/path/to/Jhol.mp3", "4:25"));
+    h1.display();
+
+    cout << "\n:-----------------:" << endl;
+    cout << "\n\nMaxHeap testing" << endl;
+    MaxHeap<Song> h2(4);
+    Song j;
+    j = h2.ExtractMax();
+    j.Display();
+    h2.insert(30, Song("Alvida Alvida", "Nabeel Shaukat Ali", "/path/to/AlvidaAlvida.mp3", "6:10"));
+    h2.PeekMax();
+    h2.insert(20, Song("Har Baar", "Murtaza Qizilbash & Samar Jafri", "/path/to/HarBaar.mp3", "3:20"));
+    h2.insert(50, Song("GalSun", "Sabaat Batin", "/path/to/Galsun.mp3", "2:58"));
+    h2.insert(25, Song("Alfaaz", "Hamza Malik & Zain Zohaib", "/path/to/Alfaaz.mp3", "3:15"));
+    h2.insert(20, Song("Hum", "Murtaza Qizilbash", "/path/to/Hum.mp3", "3:42"));
+    h2.PeekMax();
+    h2.display();
+    j = h2.ExtractMax();
+    j.Display();
+    h2.insert(40, Song("Khasara", "Abdul Hannan & Samar Jafri", "/path/to/Khasara.mp3", "3:28"));
+    h2.insert(35, Song("Jhol", "Maanu & Annural Khalid", "/path/to/Jhol.mp3", "4:25"));
+    h2.display();
+
 }
