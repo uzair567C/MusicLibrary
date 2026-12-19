@@ -16,14 +16,17 @@ public:
     /// @brief Constructor for the StackArray class.
     /// @param _capacity The maximum number of elements the stack can hold.
     StackArray(int _capacity) {
-        capacity = _capacity;
+        capacity = _capacity > 0 ? _capacity : 0;
         arr = new T[capacity];
         size = 0;
     }
 
-    void Push(T &data) {
+    StackArray(const StackArray&) = delete;
+    StackArray& operator=(const StackArray&) = delete;
+
+    void Push(const T &data) {
         if (IsFull()) {
-            cout << "Error! size is full no more capacity to store elements." << endl;
+            std::cout << "Error! size is full no more capacity to store elements." << std::endl;
             return;
         }
         arr[size++] = data;
@@ -31,7 +34,7 @@ public:
     /// @brief Removes the top element from the stack.
     void Pop() {
         if (IsEmpty()) {
-            cout << "Error! nothing to Pop." << endl;
+            std::cout << "Error! nothing to Pop." << std::endl;
             return;
         }
         size--;
@@ -47,7 +50,7 @@ public:
     /// @return The top element of the stack.
     T Peek()  const {
         if (IsEmpty()) {
-            cout << "Error! nothing to Peek." << endl;
+            std::cout << "Error! nothing to Peek." << std::endl;
             return T();
         }
         return arr[size - 1];

@@ -13,7 +13,7 @@ A C++ implementation of custom templated linear data structures—**Array-Based 
 │   └── queuesll.h       # Dynamic singly linked list Queue template with in-place Reverse
 ├── models/
 │   └── Playlist.h       # Song and Playlist model definitions
-└── main.cpp             # Test suite covering boundary conditions, overflow, and operations
+└── tests/dsa_demo.cpp   # Original console demo for boundary cases and operations
 ```
 
 ---
@@ -69,16 +69,16 @@ A dynamic FIFO (First-In, First-Out) queue implemented with `front` and `rear` p
 
 ## Compilation & Execution
 
-Compile with any modern C++ compiler (`g++` or `clang++` supporting C++11 or later):
+Run the demo from the project root with `build.cmd test` on Windows or `make test` on Linux. To compile it directly with GCC:
 
 ```bash
-g++ -std=c++17 main.cpp -o playlist_test
+g++ -std=c++17 -Isrc tests/dsa_demo.cpp -o playlist_test
 ./playlist_test
 ```
 
 ---
 
-## Test Coverage (`main.cpp`)
+## Demo Coverage (`tests/dsa_demo.cpp`)
 The test suite validates each container using `Song` objects across the following scenarios:
 * **Insertion & Retrieval:** Pushing/enqueuing 11 tracks and inspecting the active element via `Top()` / `Peek()`.
 * **Capacity Overflow (`StackArray`):** Attempting to push an 11th song into a stack initialized with capacity `10`.

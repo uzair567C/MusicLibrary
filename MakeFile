@@ -1,22 +1,42 @@
-CXX      = g++
-CXXFLAGS = -std=c++17 -O2 -Wall -Wextra -Isrc -Ilibs/include
-TARGET   = ALM.exe
-LDFLAGS  = -Llibs/lib
-LDLIBS   = -lraylib -lopengl32 -lgdi32 -lwinmm -luser32 -lshell32
+SHELL := cmd.exe
+.SHELLFLAGS := /C
 
-# Automatically includes main.cpp plus any .cpp files you add inside src subfolders
-SRCS     = src/main.cpp $(wildcard src/*/*.cpp)
+CXX := cl
+CXXFLAGS := /nologo /std:c++17 /EHsc /MD /W3
+
+INCLUDES := /I libs\include
+
+LIBS := /LIBPATH:libs\lib raylib.lib winmm.lib \
+        gdi32.lib opengl32.lib user32.lib shell32.lib
+
+SOURCES := src/main.cpp \
+           $(wildcard src/utils/*.cpp) \
+           $(wildcard src/algorithms/*.cpp)
+
+HEADERS := $(wildcard src/*.hpp src/*/*.h src/*/*.hpp)
+
+TARGET := build/MusicLibrary.exe
+
+.PHONY: all run clean rebuild
 
 all: $(TARGET)
 
-$(TARGET): $(SRCS) $(wildcard src/*.h src/*/*.h)
-	$(CXX) $(CXXFLAGS) $(SRCS) -o $@ $(LDFLAGS) $(LDLIBS)
-	./$(TARGET)
+$(TARGET): $(SOURCES) $(HEADERS)
+	@if not exist build mkdir build
+	$(CXX) $(CXXFLAGS) $(INCLUDES) /Fo:build/ /Fe:$(TARGET) $(SOURCES) /link $(LIBS)
 
-run: $(TARGET)
-	./$(TARGET)
+run: all
+	@.\build\MusicLibrary.exe
 
 clean:
-	del /Q $(TARGET) 2>nul
+	@if exist build rmdir /s /q build
 
-.PHONY: all run clean
+rebuild: clean
+	@$(MAKE) all
+
+	.PHONY: test
+
+test:
+	@if not exist build mkdir build
+	$(CXX) $(CXXFLAGS) /Fo:build/dsa_demo.obj /Fe:build/dsa_demo.exe tests/dsa_demo.cpp
+	@.\build\dsa_demo.exe

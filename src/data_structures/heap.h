@@ -1,7 +1,6 @@
 
 #pragma once
 #include <iostream>
-#include <utility>
 
 template <typename T>
 struct Node
@@ -11,6 +10,14 @@ public:
     T Data;
     Node(int Id = -1, const T &Data = T()) : Id(Id), Data(Data) {}
 };
+
+template <typename T>
+void SwapNodes(Node<T>& first, Node<T>& second)
+{
+    Node<T> saved = first;
+    first = second;
+    second = saved;
+}
 
 template <typename T>
 class MinHeap
@@ -26,7 +33,7 @@ private:
         {
             if (arr[index].Id < arr[Parent(index)].Id)
             {
-                std::swap(arr[index], arr[Parent(index)]);
+                SwapNodes(arr[index], arr[Parent(index)]);
                 index = Parent(index);
             }
             else
@@ -39,7 +46,7 @@ private:
     void ShiftDown(int index)
     {
         int li = 0, ri = 0, smallest = 0;
-        while (Left(index) <= size)
+        while (index <= size / 2)
         {
             smallest = index;
             li = Left(index);
@@ -56,27 +63,30 @@ private:
             {
                 break;
             }
-            std::swap(arr[smallest], arr[index]);
+            SwapNodes(arr[smallest], arr[index]);
             index = smallest;
         }
     }
 
 public:
-    MinHeap(int capacity)
+    MinHeap(const MinHeap&) = delete;
+    MinHeap& operator=(const MinHeap&) = delete;
+    explicit MinHeap(int capacity)
     {
-        arr = new Node<T>[capacity + 1];
+        if (capacity < 0) capacity = 0;
+        arr = new Node<T>[static_cast<unsigned>(capacity) + 1];
         size = 0;
-        this->capacity = capacity + 1;
+        this->capacity = capacity;
     }
 
-    void buildHeap(Node<T> array[], int s)
+    void buildHeap(const Node<T> array[], int s)
     {
         if (s <= 0)
         {
             size = 0;
             return;
         }
-        if (s > capacity - 1)
+        if (!array || s > capacity)
         {
             std::cout << "Array size exceeds heap capacity" << std::endl;
             return;
@@ -96,7 +106,7 @@ public:
 
     bool IsFull() const
     {
-        if (capacity - 1 == size)
+        if (capacity == size)
         {
             return true;
         }
@@ -178,7 +188,7 @@ private:
         {
             if (arr[index].Id > arr[Parent(index)].Id)
             {
-                std::swap(arr[index], arr[Parent(index)]);
+                SwapNodes(arr[index], arr[Parent(index)]);
                 index = Parent(index);
             }
             else
@@ -191,7 +201,7 @@ private:
     void ShiftDown(int index)
     {
         int largest = 0, li = 0, ri = 0;
-        while (Left(index) <= size)
+        while (index <= size / 2)
         {
             largest = index;
             li = Left(index);
@@ -209,21 +219,21 @@ private:
             {
                 break;
             }
-            std::swap(arr[index], arr[largest]);
+            SwapNodes(arr[index], arr[largest]);
             index = largest;
         }
     }
 
 public:
 
-    void buildHeap(Node<T> array[], int s)
+    void buildHeap(const Node<T> array[], int s)
     {
         if (s <= 0)
         {
             size = 0;
             return;
         }
-        if (s > capacity - 1)
+        if (!array || s > capacity)
         {
             std::cout << "Array size exceeds heap capacity" << std::endl;
             return;
@@ -241,16 +251,19 @@ public:
         }
     }
 
-    MaxHeap(int capacity)
+    MaxHeap(const MaxHeap&) = delete;
+    MaxHeap& operator=(const MaxHeap&) = delete;
+    explicit MaxHeap(int capacity)
     {
-        arr = new Node<T>[capacity + 1];
+        if (capacity < 0) capacity = 0;
+        arr = new Node<T>[static_cast<unsigned>(capacity) + 1];
         size = 0;
-        this->capacity = capacity + 1;
+        this->capacity = capacity;
     }
 
     bool IsFull()
     {
-        if (capacity - 1 == size)
+        if (capacity == size)
         {
             return true;
         }

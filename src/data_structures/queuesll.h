@@ -2,7 +2,6 @@
 #define QUEUESLL_H
 
 #include <iostream>
-#include <string>
 
 /// @brief Represents a single node in a singly linked list queue.
 /// @tparam T The type of data stored in the node.
@@ -27,6 +26,8 @@ private:
 public:
     /// @brief Initializes an empty queue.
     QueueSLL() : front(nullptr), rear(nullptr) { size = 0; }
+    QueueSLL(const QueueSLL&) = delete;
+    QueueSLL& operator=(const QueueSLL&) = delete;
 
     /// @brief Returns the number of elements in the queue.
     /// @return The number of elements in the queue.

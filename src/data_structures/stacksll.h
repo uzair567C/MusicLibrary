@@ -2,9 +2,6 @@
 #define STACKSLL_H
 
 #include <iostream>
-#include <string>
- 
-using namespace std;
 
 /**
  * @brief Represents a single node in a singly linked list stack.
@@ -48,7 +45,9 @@ public:
 
     /// @brief Returns the current number of elements in the stack.
     /// @return The current number of elements in the stack.
-    int GetSize() { return size; }
+    int GetSize() const { return size; }
+    StackSLL(const StackSLL&) = delete;
+    StackSLL& operator=(const StackSLL&) = delete;
 
     /**
      * @brief Pushes a new element onto the top of the stack.
@@ -56,16 +55,17 @@ public:
      */
     void Push(T data)
     {
-        size++;
         if (root == nullptr)
         {
             root = new NodeSLL<T>(data);
             top = root;
+            ++size;
             return;
         }
         NodeSLL<T> *NewNode = new NodeSLL<T>(data);
         NewNode->next = top;
         top = NewNode;
+        ++size;
     }
 
     /**
@@ -75,7 +75,7 @@ public:
     {
         if (IsEmpty())
         {
-            cout << "Nothing to Pop" << endl;
+            std::cout << "Nothing to Pop" << std::endl;
         }
         else if (top == root)
         {
@@ -97,11 +97,11 @@ public:
      * @brief Retrieves the element at the top of the stack without removing it.
      * @return The top element of type T, or a default-constructed T() if empty.
      */
-    T Top()
+    T Top() const
     {
         if (IsEmpty())
         {
-            cout << "Nothing in stack" << endl;
+            std::cout << "Nothing in stack" << std::endl;
             return T();
         }
         return top->data;
@@ -111,7 +111,7 @@ public:
      * @brief Checks whether the stack contains no elements.
      * @return True if the stack is empty, false otherwise.
      */
-    bool IsEmpty()
+    bool IsEmpty() const
     {
         if (top == nullptr || root == nullptr)
         {
