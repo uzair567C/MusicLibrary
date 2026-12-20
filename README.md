@@ -107,13 +107,3 @@ In **10 Now playing**, choose **7**. The next automatic or queued selection skip
 | `src/utils/console.cpp` and `player.cpp` | Windows keyboard handling and VLC integration |
 
 `data/AudioList.csv` uses `ID,Title,Artist,Path,Duration,Plays,Category`. The old five-column format migrates on load. `data/Playlists.csv` uses `Name,TrackID` in playback order. An empty ID preserves an empty playlist. Keep these files together because saved playlist IDs must exist in the library.
-
-CSV fields are single-line UTF-8. Quoted commas and doubled quotes are supported. Each save writes a temporary file before replacing its CSV. Play counts increase once VLC reports Playing. Queue, loop, history and playback settings reset on exit.
-
-## Verification and limitations
-
-Run `.\build.cmd test` for the standalone data structure demo and inspect `build\dsa_demo.log`. The [report](docs/Report.pdf) gives the inputs, expected results and observed outputs of 25 separate checks on pages 10–12. The demo command does not replay those 25 checks.
-
-The provided 431-record dataset falls below the course target of 1,000. Most artist fields are empty. Local compiler checks do not establish compatibility with a particular lab PC or compliance with its header restrictions. See page 13 of the report for the remaining constraints.
-
-[Data structure changes](refactoring.md) · [Structure overview](src/data_structures/readme.md)
