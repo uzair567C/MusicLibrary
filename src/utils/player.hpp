@@ -10,6 +10,11 @@ class Player
     int current = 0;
     bool counted = false;
     StackSLL<int> previous;
+    DoublyLinkedList loop;
+    PlaylistNode* cursor = nullptr;
+    bool Eligible(int id);
+    void StepLoop(bool backwards);
+    void CloseMedia();
     bool Start(int id, bool remember);
     void Advance();
 
@@ -32,6 +37,9 @@ public:
     void Volume(int value);
     void Tick();
     void ClearQueue();
+    void Loop(const DoublyLinkedList& list);
+    void EndLoop();
+    bool Looping() const { return loop.size > 0; }
     void Forget(int id);
     int Current() const { return current; }
     const char* Status() const;

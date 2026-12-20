@@ -5,7 +5,6 @@
 #include "../src/data_structures/queuesll.h"
 #include "../src/data_structures/heap.h"
 #include "../src/data_structures/hashmap.h"
-#include "../src/data_structures/avltree.h"
 
 using namespace std;
 

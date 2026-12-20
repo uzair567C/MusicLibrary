@@ -63,7 +63,8 @@ void MusicLibrary::SaveLists() const
             Field(out, list->name);
             out << ",\n";
         }
-        for (PlaylistNode* node = list->tracks.head; node; node = node->next)
+        PlaylistNode* node = list->tracks.head;
+        for (int i = 0; i < list->tracks.size; ++i, node = node->next)
         {
             Field(out, list->name);
             out << ',' << node->id << '\n';
@@ -143,10 +144,10 @@ static bool ReadTracks(MusicLibrary& library, bool& legacy, bool& fresh)
             break;
     }
     char* header = line;
-    if (_stricmp(header, Header) != 0)
+    if (CompareText(header, Header) != 0)
     {
-        if (Split(header, f) != 5 || _stricmp(f[0], "Title") || _stricmp(f[1], "Artist")
-            || _stricmp(f[2], "Path") || _stricmp(f[3], "time") || _stricmp(f[4], "plays"))
+        if (Split(header, f) != 5 || CompareText(f[0], "Title") || CompareText(f[1], "Artist")
+            || CompareText(f[2], "Path") || CompareText(f[3], "time") || CompareText(f[4], "plays"))
             return false;
         legacy = true;
     }

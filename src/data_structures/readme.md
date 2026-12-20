@@ -1,5 +1,14 @@
 # Audio library data structures
 
-The CLI uses `DynamicArray<Track>` for storage, `HashMap<int>` for ID lookup, a doubly linked list per playlist, `QueueSLL<int>` for upcoming tracks, `StackSLL<int>` for recent listening and `MaxHeap<int>` for the most played tracks.
+| Structure | Use |
+|---|---|
+| DynamicArray | Track records, playlist pointers and search results |
+| HashMap | Track ID to current array position |
+| TitleIndex | Skip list ordered by title and then ID for prefix suggestions |
+| DoublyLinkedList | Circular playlist order and the active looping copy |
+| QueueSLL | Upcoming tracks |
+| StackSLL | History and previous tracks |
+| MinHeap | Up to ten most played tracks, with one extra slot during insertion |
+| MaxHeap and StackArray | Standalone demonstrations |
 
-See the [refactoring log](../../refactoring.md) for the source of each structure, changes and running times. The [project README](../../README.md) covers building the CLI and running the DSA tests.
+See the [project guide](../../README.md), [refactoring log](../../refactoring.md) and [report diagrams](../../docs/Report.pdf).

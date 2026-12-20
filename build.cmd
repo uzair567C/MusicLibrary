@@ -17,6 +17,8 @@ exit /b %errorlevel%
 :test
 cl %flags% tests\dsa_demo.cpp /Fe:build\dsa_demo.exe || exit /b 1
 build\dsa_demo.exe >build\dsa_demo.log || exit /b 1
+echo DSA demo completed. See build\dsa_demo.log.
+if not exist tests\library_test.cpp exit /b 0
 cl %flags% /DSILENT_TEST tests\library_test.cpp %backend% /Fe:build\library_test.exe || exit /b 1
 build\library_test.exe
 exit /b %errorlevel%

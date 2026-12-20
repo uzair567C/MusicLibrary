@@ -37,7 +37,10 @@ namespace vlc
             return true;
         if (dll)
             return false;
-        dll = LoadLibraryExW(L"C:\\Program Files\\VideoLAN\\VLC\\libvlc.dll", nullptr,
+        const wchar_t* path = sizeof(void*) == 8 ?
+            L"C:\\Program Files\\VideoLAN\\VLC\\libvlc.dll" :
+            L"C:\\Program Files (x86)\\VideoLAN\\VLC\\libvlc.dll";
+        dll = LoadLibraryExW(path, nullptr,
                              LOAD_WITH_ALTERED_SEARCH_PATH);
         if (!dll || !Bind(create, "libvlc_new") || !Bind(release, "libvlc_release")
             || !Bind(file, "libvlc_media_new_path") || !Bind(url, "libvlc_media_new_location")
@@ -72,6 +75,12 @@ Player::~Player()
 
 void Player::Stop()
 {
+    EndLoop();
+    CloseMedia();
+}
+
+void Player::CloseMedia()
+{
     if (mediaPlayer)
     {
         vlc::stop(mediaPlayer);
@@ -96,7 +105,7 @@ bool Player::Start(int id, bool remember)
     }
     if (!vlc::Open())
     {
-        std::cout << "\nPlayback requires 64-bit VLC 3 in C:\\Program Files\\VideoLAN\\VLC.\n";
+        std::cout << "\nPlayback requires " << sizeof(void*)*8 << "-bit VLC 3 in its default Windows folder.\n";
         return false;
     }
     void* media = online ? vlc::url(vlc::instance, track->path) : vlc::file(vlc::instance, absolute);
@@ -108,12 +117,12 @@ bool Player::Start(int id, bool remember)
         return false;
     if (remember && counted && current != id)
         previous.Push(current);
-    Stop();
+    CloseMedia();
     mediaPlayer = next;
     current = id;
     if (vlc::play(mediaPlayer) != 0)
     {
-        Stop();
+        CloseMedia();
         return false;
     }
     Volume(volume);
@@ -123,6 +132,7 @@ bool Player::Start(int id, bool remember)
 
 void Player::Play(int id)
 {
+    EndLoop();
     if (!Start(id, true))
         std::cout << "Could not start track #" << id << ".\n";
 }
@@ -135,6 +145,18 @@ void Player::ClearQueue()
 
 void Player::Forget(int id)
 {
+    PlaylistNode* node = loop.head;
+    for (int left = loop.size; left > 0; --left)
+    {
+        PlaylistNode* next = node->next;
+        if (node->id == id)
+        {
+            if (node == cursor)
+                cursor = loop.size == 1 ? nullptr : node->prev;
+            loop.Remove(node);
+        }
+        node = next;
+    }
     if (current == id)
         Stop();
     int count = queue.GetSize();
@@ -147,25 +169,107 @@ void Player::Forget(int id)
     }
 }
 
-void Player::Advance()
+void Player::EndLoop()
 {
-    while (!queue.IsEmpty())
+    cursor = nullptr;
+    loop.Clear();
+}
+
+void Player::Loop(const DoublyLinkedList& list)
+{
+    if (!list.size)
     {
-        int position = shuffle ? 1 + rand() % queue.GetSize() : 1;
-        const NodeQueue<int>* node = queue.First();
-        for (int i = 1; i < position; ++i)
-            node = node->next;
-        int id = node->data;
-        queue.RemoveAt(position);
-        if (Start(id, true))
+        std::cout << "Playlist is empty.\n";
+        return;
+    }
+    EndLoop();
+    ClearQueue();
+    repeat = false;
+    PlaylistNode* node = list.head;
+    for (int i = 0; i < list.size; ++i, node = node->next)
+        loop.Append(node->id);
+    StepLoop(false);
+}
+
+bool Player::Eligible(int id)
+{
+    int last = current ? current : (history.IsEmpty() ? 0 : history.Top());
+    Track* prior = library.Get(last);
+    Track* next = library.Get(id);
+    if (!prior || !next)
+        return next != nullptr;
+    if (!*prior->artist || !*next->artist)
+        return last != id;
+    return CompareText(prior->artist, next->artist) != 0;
+}
+
+void Player::StepLoop(bool backwards)
+{
+    PlaylistNode* next = cursor ? (backwards ? cursor->prev : cursor->next) : loop.head;
+    if (shuffle && !backwards)
+    {
+        int choices = 0;
+        PlaylistNode* node = loop.head;
+        for (int i = 0; i < loop.size; ++i, node = node->next)
+            if (Eligible(node->id) && rand() % ++choices == 0)
+                next = node;
+        if (!choices)
+        {
+            std::cout << "No different artist available. Disable shuffle to continue.\n";
+            CloseMedia();
             return;
+        }
+    }
+    for (int i = 0; i < loop.size; ++i)
+    {
+        if ((backwards || !shuffle || Eligible(next->id)) && Start(next->id, false))
+        {
+            cursor = next;
+            return;
+        }
+        next = backwards ? next->prev : next->next;
     }
     Stop();
 }
 
+void Player::Advance()
+{
+    while (!queue.IsEmpty())
+    {
+        int position = 1, id = queue.Peek();
+        if (shuffle)
+        {
+            // Reservoir sampling chooses one eligible entry without a second array.
+            int choices = 0, i = 0;
+            for (const NodeQueue<int>* node = queue.First(); node; node = node->next)
+            {
+                ++i;
+                if (Eligible(node->data) && rand() % ++choices == 0)
+                {
+                    position = i;
+                    id = node->data;
+                }
+            }
+            if (!choices)
+            {
+                std::cout << "No different artist available. Disable shuffle to continue.\n";
+                CloseMedia();
+                return;
+            }
+        }
+        queue.RemoveAt(position);
+        if (Start(id, true))
+            return;
+    }
+    if (Looping())
+        StepLoop(false);
+    else
+        Stop();
+}
+
 void Player::Next()
 {
-    if (queue.IsEmpty())
+    if (queue.IsEmpty() && !Looping())
         std::cout << "Queue is empty. Add tracks with option 9.\n";
     else
         Advance();
@@ -173,6 +277,11 @@ void Player::Next()
 
 void Player::Previous()
 {
+    if (Looping())
+    {
+        StepLoop(true);
+        return;
+    }
     while (!previous.IsEmpty())
     {
         int id = previous.Top();
@@ -223,13 +332,18 @@ void Player::Tick()
             ++track->plays;
         long long seconds = vlc::length(mediaPlayer) / 1000;
         if (seconds > 0 && !track->duration[0])
-            sprintf_s(track->duration, "%lld:%02lld", seconds / 60, seconds % 60);
+            snprintf(track->duration, sizeof track->duration, "%d:%02d", int(seconds / 60), int(seconds % 60));
         library.SaveTracks();
     }
     if (state == vlc::Ended || state == vlc::Error || state == vlc::Stopped)
     {
         if (!counted || state == vlc::Error)
+        {
             std::cout << "\nVLC could not play #" << current << ". Check the file or URL.\n";
+            // A corrupt item must not restart an endless cycle of failed opens.
+            if (Looping())
+                EndLoop();
+        }
         else if (repeat && state == vlc::Ended && Start(current, false))
             return;
         Advance();

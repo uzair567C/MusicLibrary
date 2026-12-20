@@ -54,7 +54,7 @@ class App
         int count = 0;
         for (const Track& track : library.tracks)
         {
-            if (exact ? _stricmp(track.category, term) == 0 : Matches(track, field, term))
+            if (exact ? CompareText(track.category, term) == 0 : Matches(track, field, term))
             {
                 track.Display();
                 ++count;
@@ -72,7 +72,7 @@ class App
         {
             bool found = false;
             for (const char* name : names)
-                if (!_stricmp(name, track.category))
+                if (!CompareText(name, track.category))
                     found = true;
             if (!found)
             {
@@ -170,7 +170,9 @@ class App
             if (player.Current() == track.id && strcmp(original->path, track.path))
                 player.Stop();
             track.plays = original->plays;
+            library.titles.Remove(*original);
             *original = track;
+            library.titles.Insert(*original);
         }
         else if (!library.Add(track))
         {
@@ -233,6 +235,34 @@ class App
         return list;
     }
 
+    void MergePlaylist(Playlist* first)
+    {
+        for (int i = 0; i < library.lists.Size(); ++i)
+            cout << i + 1 << "  " << library.lists[i]->name << '\n';
+        int choice = console.Ask("Second playlist number (both sorted by title) > ");
+        if (choice < 1 || choice > library.lists.Size())
+            return;
+        Playlist* second = library.lists[choice - 1];
+        if (first == second || !library.Sorted(first->tracks) || !library.Sorted(second->tracks))
+        {
+            cout << "Choose two different playlists in A-Z title order. Use Move to reorder.\n";
+            return;
+        }
+        char name[128];
+        console.Read("Merged playlist name > ", name, sizeof name);
+        if (!*name || library.FindList(name))
+        {
+            cout << "Enter a unique playlist name.\n";
+            return;
+        }
+        Playlist* merged = new Playlist;
+        Copy(merged->name, name);
+        library.Merge(first->tracks, second->tracks, merged->tracks);
+        library.lists.Add(merged);
+        library.SaveLists();
+        cout << "Saved " << name << " (" << merged->tracks.size << " tracks).\n";
+    }
+
     void Playlists()
     {
         Playlist* list = ChooseList();
@@ -243,14 +273,27 @@ class App
         {
             cout << "\nPlaylist | " << list->name << '\n';
             int position = 0;
-            for (PlaylistNode* node = tracks.head; node; node = node->next)
+            PlaylistNode* node = tracks.head;
+            while (position < tracks.size)
             {
                 cout << ++position << ". ";
                 library.Get(node->id)->Display();
+                node = node->next;
             }
-            int option = console.Ask("1 Add   2 Remove   3 Move   4 Play   5 Queue all   6 Rename   7 Delete   0 Back > ");
+            int option = console.Ask("1 Add   2 Remove   3 Move   4 Play   5 Queue all   6 Rename\n"
+                                     "7 Delete   8 Merge A-Z   9 Loop playlist   0 Back > ");
             if (option == 0)
                 return;
+            if (option == 8)
+            {
+                MergePlaylist(list);
+                return;
+            }
+            if (option == 9)
+            {
+                player.Loop(tracks);
+                return;
+            }
             if (option == 1)
             {
                 Track* track = Pick();
@@ -279,8 +322,12 @@ class App
                     continue;
                 }
                 if (option == 4)
+                {
+                    player.EndLoop();
                     player.ClearQueue();
-                for (PlaylistNode* node = tracks.head; node; node = node->next)
+                }
+                node = tracks.head;
+                for (int i = 0; i < tracks.size; ++i, node = node->next)
                     player.queue.EnQueue(node->id);
                 if (option == 4)
                     player.Next();
@@ -353,6 +400,7 @@ class App
         {
             player.Tick();
             cout << '\n' << player.Status() << " | Volume " << player.volume
+                 << (player.Looping() ? " | Playlist loop" : "")
                  << " | Shuffle " << (player.shuffle ? "on" : "off")
                  << " | Repeat track " << (player.repeat ? "on" : "off") << '\n';
             if (player.Current())
@@ -370,8 +418,14 @@ class App
             case 4: player.Previous(); break;
             case 5: player.Next(); break;
             case 6: player.Volume(console.Ask("Volume (0-100) > ")); break;
-            case 7: player.shuffle = !player.shuffle; break;
-            case 8: player.repeat = !player.repeat; break;
+            case 7:
+                player.shuffle = !player.shuffle;
+                if (player.shuffle) player.repeat = false;
+                break;
+            case 8:
+                player.repeat = !player.repeat;
+                if (player.repeat) player.shuffle = false;
+                break;
             }
         }
     }
@@ -393,17 +447,25 @@ class App
 
     void MostPlayed()
     {
-        MaxHeap<int> heap(library.tracks.Size());
+        // Keep only the ten highest counts. The smallest leaves first.
+        MinHeap<int> heap(11);
         for (const Track& track : library.tracks)
             if (track.plays)
+            {
                 heap.insert(track.plays, track.id);
+                if (heap.IsFull())
+                    heap.ExtractMin();
+            }
         if (heap.IsEmpty())
         {
             cout << "No plays recorded yet.\n";
             return;
         }
-        for (int i = 0; i < 10 && !heap.IsEmpty(); ++i)
-            library.Get(heap.ExtractMax())->Display();
+        int winners[10], count = 0;
+        while (!heap.IsEmpty())
+            winners[count++] = heap.ExtractMin();
+        while (count)
+            library.Get(winners[--count])->Display();
         Actions(Pick());
     }
 

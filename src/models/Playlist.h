@@ -12,7 +12,7 @@ bool Copy(char (&dest)[N], const char* source)
 {
     if (strlen(source) >= N)
         return false;
-    strcpy_s(dest, N, source);
+    memcpy(dest, source, strlen(source) + 1);
     return true;
 }
 

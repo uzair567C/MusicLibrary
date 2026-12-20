@@ -1,7 +1,14 @@
 #include "console.hpp"
 #include <windows.h>
-#include <conio.h>
 #include <cstdio>
+
+// Values missing from the older MinGW Windows headers.
+#ifndef ENABLE_VIRTUAL_TERMINAL_PROCESSING
+#define ENABLE_VIRTUAL_TERMINAL_PROCESSING 0x0004
+#endif
+#ifndef WC_ERR_INVALID_CHARS
+#define WC_ERR_INVALID_CHARS 0x00000080
+#endif
 
 using std::cout;
 
@@ -14,26 +21,30 @@ Console::Console(Player& playback) : player(playback)
         SetConsoleMode(out, mode | ENABLE_VIRTUAL_TERMINAL_PROCESSING);
 }
 
-enum KeyCode { Up = -1, Down = -2, Ignore = -3 };
+enum KeyCode { Up = -1, Down = -2 };
 
 int Console::Key()
 {
-    while (!_kbhit())
+    HANDLE input = GetStdHandle(STD_INPUT_HANDLE);
+    INPUT_RECORD event;
+    DWORD count;
+    while (true)
     {
         player.Tick();
-        Sleep(35);
-    }
-    int ch = _getwch();
-    if (ch == 0 || ch == 224)
-    {
-        int key = _getwch();
-        if (key == 72)
+        if (WaitForSingleObject(input, 35) == WAIT_TIMEOUT)
+            continue;
+        if (!ReadConsoleInputW(input, &event, 1, &count))
+            throw 0;
+        if (event.EventType != KEY_EVENT || !event.Event.KeyEvent.bKeyDown)
+            continue;
+        const KEY_EVENT_RECORD& key = event.Event.KeyEvent;
+        if (key.wVirtualKeyCode == VK_UP)
             return Up;
-        if (key == 80)
+        if (key.wVirtualKeyCode == VK_DOWN)
             return Down;
-        return Ignore;
+        if (key.uChar.UnicodeChar)
+            return key.uChar.UnicodeChar;
     }
-    return ch;
 }
 
 // Backspace removes a whole UTF-8 character, including its continuation bytes.
@@ -160,7 +171,7 @@ int Console::Complete(MusicLibrary& library)
         if (redraw)
             cout << "\x1b[5A";
         char row[1200];
-        sprintf_s(row, "Title (%d) > %s", ids.Size(), query);
+        snprintf(row, sizeof row, "Title (%d) > %s", ids.Size(), query);
         Row(row);
         int start = selected < 5 ? 0 : selected - 4;
         for (int i = start; i < start + 5; ++i)
@@ -170,10 +181,10 @@ int Console::Complete(MusicLibrary& library)
             if (i < ids.Size())
             {
                 const Track& t = *library.Get(ids[i]);
-                sprintf_s(row, "%c #%d  %s - %s", i == selected ? '>' : ' ', t.id, t.title, t.artist);
+                snprintf(row, sizeof row, "%c #%d  %s - %s", i == selected ? '>' : ' ', t.id, t.title, t.artist);
             }
             else if (i == 0)
-                strcpy_s(row, "  No matches");
+                Copy(row, "  No matches");
             Row(row);
         }
         cout.flush();

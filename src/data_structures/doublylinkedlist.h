@@ -1,6 +1,6 @@
 #pragma once
 
-// Playlist nodes hold IDs. Growing or editing the library cannot invalidate them.
+// Nonempty playlists form a ring. Traverse exactly size nodes for a single pass.
 struct PlaylistNode
 {
     int id;
@@ -21,11 +21,17 @@ public:
 
     void Append(int id)
     {
-        PlaylistNode* node = new PlaylistNode{id, tail, nullptr};
+        PlaylistNode* node = new PlaylistNode{id, tail, head};
         if (tail)
+        {
             tail->next = node;
+            head->prev = node;
+        }
         else
+        {
             head = node;
+            node->next = node->prev = node;
+        }
         tail = node;
         ++size;
     }
@@ -42,14 +48,19 @@ public:
 
     void Remove(PlaylistNode* node)
     {
-        if (node->prev)
+        if (!node)
+            return;
+        if (size == 1)
+            head = tail = nullptr;
+        else
+        {
             node->prev->next = node->next;
-        else
-            head = node->next;
-        if (node->next)
             node->next->prev = node->prev;
-        else
-            tail = node->prev;
+            if (head == node)
+                head = node->next;
+            if (tail == node)
+                tail = node->prev;
+        }
         delete node;
         --size;
     }
@@ -72,9 +83,11 @@ public:
         return true;
     }
 
-    ~DoublyLinkedList()
+    void Clear()
     {
         while (head)
             Remove(head);
     }
+
+    ~DoublyLinkedList() { Clear(); }
 };
