@@ -80,12 +80,4 @@ The queue holds a copy of the chosen order. Playback continues as you use the in
 | `build/` | Executables, test data and logs |
 | `libs/`, `docs/` | Earlier GUI dependencies and teaching materials, outside the CLI build |
 
-## Tests
 
-```powershell
-.\build.cmd test
-```
-
-This runs the DSA demo and checks array growth, queue and heap behavior, playlist links, CSV migration, quoted fields, search, import, deletion and playback. The integration test creates a fresh directory under `build` and uses generated silent WAV files with VLC's dummy audio output. To try an extra local format, run `.\build\library_test.exe "D:\Audio\example.mp4"` with an existing absolute path.
-
-Read [refactoring.md](refactoring.md) for the original DSA sources, adaptations and design decisions.
