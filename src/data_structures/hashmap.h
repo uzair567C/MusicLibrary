@@ -1,10 +1,7 @@
-
 #pragma once
 
 #include <iostream>
-#include <stdexcept>
-#include <string>
-#include <limits>
+#include <climits>
 #include <cstddef>
 
 template <typename T>
@@ -37,8 +34,8 @@ private:
     // Increase capacity and redistribute existing nodes
     void Rehash()
     {
-        if (Size > std::numeric_limits<int>::max() / 2)
-            throw std::length_error("Maximum capacity reached");
+        if (Size > INT_MAX / 2)
+            return;
 
         int newSize = Size * 2;
 
@@ -77,9 +74,7 @@ public:
         : Size(size), Count(0), Arr(nullptr)
     {
         if (size <= 0)
-            throw std::invalid_argument(
-                "Size must be positive"
-            );
+            Size = 10;
 
         Arr = new HashNode*[Size]();
     }
@@ -107,8 +102,7 @@ public:
         }
 
         // Check load factor before inserting
-        while (static_cast<double>(Count + 1) / Size
-               > MAX_LOAD_FACTOR)
+        if (static_cast<double>(Count + 1) / Size > MAX_LOAD_FACTOR)
         {
             Rehash();
         }
@@ -234,16 +228,16 @@ public:
         for (int i = 0; i < Size; i++)
         {
             const HashNode* current = Arr[i];
-    
+
             std::cout << "Bucket " << i << ": ";
-    
+
             while (current != nullptr)
             {
                 std::cout << "[" << current->Key << "] -> ";
-    
+
                 current = current->Next;
             }
-    
+
             std::cout << "nullptr\n";
         }
     }

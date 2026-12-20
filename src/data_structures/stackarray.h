@@ -1,5 +1,4 @@
-#ifndef STACKARRAY_H
-#define STACKARRAY_H
+#pragma once
 
 #include <iostream>
 
@@ -74,4 +73,3 @@ public:
     }
 };
 
-#endif // STACKARRAY_H

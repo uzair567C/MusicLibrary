@@ -43,12 +43,6 @@ public:
         size = 0;
     }
 
-    /// @brief Returns the current number of elements in the stack.
-    /// @return The current number of elements in the stack.
-    int GetSize() const { return size; }
-    StackSLL(const StackSLL&) = delete;
-    StackSLL& operator=(const StackSLL&) = delete;
-
     /**
      * @brief Pushes a new element onto the top of the stack.
      * @param data The element to insert at the top.
@@ -106,6 +100,15 @@ public:
         }
         return top->data;
     }
+
+    /**
+     * @brief Returns the total number of elements currently in the stack.
+     * @return The current element count.
+     */
+    int GetSize() const { return size; }
+    StackSLL(const StackSLL&) = delete;
+    StackSLL& operator=(const StackSLL&) = delete;
+    const NodeSLL<T>* First() const { return top; }
 
     /**
      * @brief Checks whether the stack contains no elements.

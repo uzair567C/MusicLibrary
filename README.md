@@ -1,37 +1,91 @@
-# Music Library
+# Audio Library & Playlist Manager
 
-A C++17 and raylib desktop interface for a music library and playlist manager. The preview has sample tracks, a live search box, a playlist preview and playback controls. Playback controls update the screen. Audio streaming, persistence and playlist editing are exercises in the backend roadmap.
+A Windows C++17 console project for managing local audio and HTTP(S) media links. Categories are free text, so a library can mix songs, Naats, podcasts, lectures and other recordings. The application uses custom data structures, character arrays and standard stream I/O.
 
-## Run the interface
+## Build and run
 
-On Windows, install Visual Studio or Build Tools with the **Desktop development with C++** workload and a Windows SDK. The build uses the included x64 raylib library.
+Use Windows 10 or 11, Visual Studio Community or Build Tools with **Desktop development with C++** and a Windows SDK. For playback, install **64-bit VLC 3** at `C:\Program Files\VideoLAN\VLC`. The program loads `libvlc.dll` at runtime. Library editing works without VLC.
+
+Open PowerShell **in the repository root**. The working directory determines which `data` folder the program uses.
 
 ```powershell
 .\build.cmd
 .\build\MusicLibrary.exe
 ```
 
-On Linux, install a C++ compiler, GNU Make, pkg-config and a desktop build of raylib 5.5 or newer. The raylib development files must provide `raylib.pc` to pkg-config. Use `pkg-config --modversion raylib` to check. The Linux target uses the system raylib and never links the bundled Windows library.
+The script locates x64 MSVC with `vswhere`. In VS Code, Ctrl+Shift+B builds the full project. With GNU Make installed, `make`, `make run` and `make test` call the same Windows build. No raylib installation is needed.
 
-```sh
-make
-make run
+## First run
+
+If `data/AudioList.csv` is missing or blank, the C++ app scans `data/songs` and `data/naats` recursively. It saves relative paths, assigns the Song and Naat categories and skips empty files and unfinished downloads. No scripts are required.
+
+Choose **3** to browse by category or **1** to see every track. Enter a track ID and choose **1** to play it. Later launches use the saved CSV so that deleted entries stay removed, even after you remove the last track. To pick up new downloads, rescan the folder with **5**. Matching paths are skipped.
+
+```text
+Choice > 5
+Folder > data\naats
+Category for this batch [Uncategorized] > Naat
 ```
 
-For a custom raylib location, set `PKG_CONFIG_PATH` or pass `RAYLIB_CFLAGS` and `RAYLIB_LIBS` to Make. On Windows, GNU Make delegates to the build script. In VS Code, Ctrl+Shift+B builds the GUI.
+## Menus
 
-## Try search
+| Choice | Action |
+| --- | --- |
+| 1 | List all tracks. Enter an ID to see its path, play it, queue it or add it to a playlist. |
+| 2 | Use live title suggestions or find text anywhere in a title, artist or category. |
+| 3 | Pick an exact category from the current library. |
+| 4 | Add an existing local file or HTTP(S) media URL. Enter accepts each suggested field. |
+| 5 | Scan a folder and its subfolders using Win32. Enter one category for the batch. |
+| 6 | Edit the path, title, artist, category or duration. Enter keeps the current value. |
+| 7 | Confirm removal from the library, playlists and pending queue. The file stays on disk. |
+| 8 | Choose a playlist or enter 0 to create one. Add by ID, remove or move by position, play, queue all, rename or delete. |
+| 9 | Add, remove, reverse or clear pending tracks, or start the next track. |
+| 10 | Play by ID, pause/resume, stop, go back, skip, set volume from 0 to 100, toggle shuffle or repeat the current track. Select 9 to refresh status. |
+| 11 | View this session's history, newest first. |
+| 12 | Show up to ten played tracks ranked by saved play count. |
+| 0 | Exit at the main menu. |
 
-1. Click the search box or press Ctrl+F. Type `qizil` to match Hum and Har Baar by artist.
-2. Use Up or Down to highlight a track and Tab to copy its title into the field.
-3. Press Enter or click a row to load it into the preview controls. Escape leaves the input field.
+### Search and play
 
-## Continue development
+Choose **2 → 1** and type `ha`. Up and Down highlight a suggestion, Tab fills in the title, Enter opens the track and Escape cancels. The live display shows five rows at a time in Windows Terminal. Choose **2 → 3** and enter `qizil` to find the two example tracks by artist. Matching ignores ASCII letter case.
 
-- GUI entry point and sample tracks are in [src/main.cpp](src/main.cpp).
-- Existing and planned custom containers are in [src/data_structures](src/data_structures).
-- The backend files contain TODO comments and compile alongside the GUI. Read [TODO.md](TODO.md) for functions, data flow and integration steps.
-- Read [issues.md](issues.md) for the fixes and remaining issues.
-- Open the [animated teaching guide](docs/index.html) in your browser for DSA examples.
+### Make a playlist
 
-Run the original DSA demo with `build.cmd test` on Windows or `make test` on Linux. It builds independently of raylib. Some of its output intentionally demonstrates empty containers and overflow.
+1. Choose **8 → 0**, then type `Study`.
+2. Choose **1** and enter a track ID. Repeat for a second track.
+3. Choose **3**, then enter `2` and `1` to move the second track to the top.
+4. Choose **4** to replace the queue and start the playlist, or **5** to append it to the queue. Option 10 controls playback.
+
+The queue holds a copy of the chosen order. Playback continues as you use the interactive menus. Shuffle chooses from the remaining queue. Repeat replays the current track when it finishes. Stop leaves pending tracks in the queue. Play counts increase when VLC reports that playback has started.
+
+## Files and formats
+
+- `data/AudioList.csv` loads on startup and saves after library changes or a recorded play. Batch import saves once. The header is `ID,Title,Artist,Path,Duration,Plays,Category`.
+- The previous `Title,Artist,Path,time,plays` format migrates on load. Legacy imports get the default category `Uncategorized`.
+- `data/Playlists.csv` is created on the first playlist change. Its rows contain `Name,TrackID` in playlist order. An empty ID preserves an empty playlist. Queue, history and player settings last for one session.
+- The CSV reader accepts single-line UTF-8 fields, quoted commas and doubled quotes. Limits in UTF-8 bytes are 511 each for title and artist, 127 for category and playlist name, 4095 for paths and 31 for duration. Each save writes a temporary file before replacing its CSV. Run one instance per library and close spreadsheet editors before saving.
+- Local files are selected by extension. Supported extensions are MP3, WAV, FLAC, OGG, Opus, AAC, M4A, M4B, WMA, MP4, AIF, AIFF, OGA and AMR. Playback depends on the file's actual codec and audio stream. Video is disabled. Folder scans skip reparse points and use filenames as titles. Artist and duration can be entered manually. VLC fills a missing duration when available at playback start.
+
+## Project structure
+
+| Path | Purpose |
+| --- | --- |
+| `cpp/` | Original DSA exercises, kept separate from the build |
+| `src/main.cpp` | Numbered menus and track actions |
+| `src/models/Playlist.h` | Track and playlist records |
+| `src/data_structures/` | Dynamic array, hash map, queue, stack, linked list and heaps |
+| `src/algorithms/search.cpp` | Prefix and substring matching |
+| `src/utils/` | Library operations, Win32 scan, CSV storage, console and VLC controls |
+| `tests/` | DSA demo and isolated integration tests |
+| `build/` | Executables, test data and logs |
+| `libs/`, `docs/` | Earlier GUI dependencies and teaching materials, outside the CLI build |
+
+## Tests
+
+```powershell
+.\build.cmd test
+```
+
+This runs the DSA demo and checks array growth, queue and heap behavior, playlist links, CSV migration, quoted fields, search, import, deletion and playback. The integration test creates a fresh directory under `build` and uses generated silent WAV files with VLC's dummy audio output. To try an extra local format, run `.\build\library_test.exe "D:\Audio\example.mp4"` with an existing absolute path.
+
+Read [refactoring.md](refactoring.md) for the original DSA sources, adaptations and design decisions.

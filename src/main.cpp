@@ -1,166 +1,471 @@
-#include "MusicManagerUI.hpp"
-#include <filesystem>
-#include <random>
+#include "utils/console.hpp"
+#include "data_structures/heap.h"
+#include <windows.h>
+#include <cstdlib>
+#include <ctime>
 
-// Demo ONLY. Replace this section with your own HashMap, player, queue,
-// file importer and persistence. The UI doesn't depend on this implementation.
+using std::cout;
 
-static Track* FindTrack(PlayerState& s, int id) {
-    for (auto& t : s.tracks) if(t.id==id) return &t;
-    return nullptr;
-}
-static Playlist* FindPlaylist(PlayerState& s, int id) {
-    for (auto& p : s.playlists) if(p.id==id) return &p;
-    return nullptr;
-}
-static void Play(PlayerState& s, int id) {
-    if(FindTrack(s,id)) {
-        s.currentTrackId=id;
-        s.position=0;
-        s.playing=true;
-    }
-}
-static void Step(PlayerState& s, int direction) {
-    if(s.tracks.empty()) return;
-    if(direction>0 && !s.queue.empty()) {
-        int id=s.queue.front();
-        s.queue.erase(s.queue.begin());
-        Play(s,id);
-        return;
-    }
-    if(s.shuffle && s.tracks.size()>1) {
-        static std::mt19937 gen(std::random_device{}());
-        std::vector<int> choices;
-        for(const auto& track:s.tracks)
-            if(track.id!=s.currentTrackId) choices.push_back(track.id);
-        std::uniform_int_distribution<std::size_t> pick(0,choices.size()-1);
-        Play(s,choices[pick(gen)]);
-        return;
-    }
-    int index=0;
-    for(std::size_t i=0;i<s.tracks.size();++i)
-        if(s.tracks[i].id==s.currentTrackId) index=static_cast<int>(i);
-    int n=static_cast<int>(s.tracks.size());
-    Play(s,s.tracks[(index+direction+n)%n].id);
-}
+class App
+{
+    MusicLibrary library;
+    Player player{library};
+    Console console{player};
 
-static void HandleAction(PlayerState& s,const Action& a) {
-    switch(a.type) {
-    case ActionType::PlayTrack:
-        Play(s,a.trackId); break;
-    case ActionType::TogglePlay:
-        if(s.currentTrackId==-1 && !s.tracks.empty()) Play(s,s.tracks.front().id);
-        else if(FindTrack(s,s.currentTrackId)) s.playing=!s.playing;
-        break;
-    case ActionType::Previous: Step(s,-1); break;
-    case ActionType::Next: Step(s,1); break;
-    case ActionType::Seek:
-        if(auto* t=FindTrack(s,s.currentTrackId)) s.position=std::clamp(a.value,0.0f,t->duration);
-        break;
-    case ActionType::SetVolume:
-        s.volume=std::clamp(a.value,0.0f,1.0f); s.muted=false; break;
-    case ActionType::ToggleShuffle: s.shuffle=!s.shuffle; break;
-    case ActionType::ToggleRepeat: s.repeat=!s.repeat; break;
-    case ActionType::ToggleMute: s.muted=!s.muted; break;
-    case ActionType::ToggleFavorite:
-        if(auto* t=FindTrack(s,a.trackId)) t->favorite=!t->favorite;
-        break;
-    case ActionType::RequestImport:
-        s.status="Demo: drag MP3, WAV, OGG or FLAC files onto the window.";
-        break;
-    case ActionType::ImportFile: {
-        std::filesystem::path path(a.text);
-        auto ext=path.extension().string();
-        std::transform(ext.begin(),ext.end(),ext.begin(),[](unsigned char c){return static_cast<char>(std::tolower(c));});
-        if(ext!=".mp3" && ext!=".wav" && ext!=".ogg" && ext!=".flac") {
-            s.status="Unsupported file extension: "+ext; break;
+    Track* Pick()
+    {
+        int id = console.Ask("Track ID (Enter to go back) > ");
+        Track* track = library.Get(id);
+        if (id && !track)
+            cout << "Unknown track ID.\n";
+        return track;
+    }
+
+    void Actions(Track* track)
+    {
+        if (!track)
+            return;
+        track->Display();
+        cout << track->path << '\n';
+        switch (console.Ask("1 Play   2 Queue   3 Add to playlist   0 Back > "))
+        {
+        case 1:
+            player.Play(track->id);
+            break;
+        case 2:
+            player.queue.EnQueue(track->id);
+            cout << "Queued.\n";
+            break;
+        case 3:
+        {
+            Playlist* list = ChooseList();
+            if (list)
+            {
+                list->tracks.Append(track->id);
+                library.SaveLists();
+            }
+            break;
         }
-        bool exists=false;
-        int newId=1;
-        for(const auto& t:s.tracks){newId=std::max(newId,t.id+1);if(t.filePath==a.text)exists=true;}
-        if(exists) {s.status="That file is already in the library.";break;}
-        s.tracks.push_back({newId,path.stem().string(),"Unknown artist","Local files",a.text,0,false});
-        s.status="Imported file path (demo only): "+path.filename().string();
-        break;
-    }
-    case ActionType::AddToQueue:
-        if(FindTrack(s,a.trackId)&&std::find(s.queue.begin(),s.queue.end(),a.trackId)==s.queue.end())
-            s.queue.push_back(a.trackId);
-        break;
-    case ActionType::RemoveFromQueue:
-        s.queue.erase(std::remove(s.queue.begin(),s.queue.end(),a.trackId),s.queue.end());
-        break;
-    case ActionType::ClearQueue: s.queue.clear(); break;
-    case ActionType::CreatePlaylist: {
-        int id=1;
-        for(const auto& p:s.playlists) id=std::max(id,p.id+1);
-        s.playlists.push_back({id,a.text,{}});
-        s.status="Created playlist: "+a.text;
-        break;
-    }
-    case ActionType::AddToPlaylist:
-        if(auto* p=FindPlaylist(s,a.playlistId)) {
-            if(FindTrack(s,a.trackId)&&std::find(p->trackIds.begin(),p->trackIds.end(),a.trackId)==p->trackIds.end())
-                p->trackIds.push_back(a.trackId);
-            s.status="Added to "+p->name;
         }
-        break;
-    case ActionType::RemoveFromPlaylist:
-        if(auto* p=FindPlaylist(s,a.playlistId))
-            p->trackIds.erase(std::remove(p->trackIds.begin(),p->trackIds.end(),a.trackId),p->trackIds.end());
-        break;
-    case ActionType::DeletePlaylist:
-        s.playlists.erase(std::remove_if(s.playlists.begin(),s.playlists.end(),[&](const Playlist& p){return p.id==a.playlistId;}),s.playlists.end());
-        break;
     }
-}
 
-int main() {
-    SetConfigFlags(FLAG_WINDOW_RESIZABLE | FLAG_MSAA_4X_HINT);
-    InitWindow(1200,760,"Sonora | Music Manager");
-    SetWindowMinSize(1000,650);
-    SetTargetFPS(60);
-    SetExitKey(KEY_NULL);  // Escape closes dialogs rather than the entire app.
-
-    MusicManagerUI ui;
-    PlayerState state;
-    state.tracks={
-        {1,"Midnight Drive","North Avenue","Nightfall","",222,true},
-        {2,"Ocean Lights","Aster","Blue Horizon","",258,false},
-        {3,"Silent Echo","The Wavelength","Echoes","",176,false},
-        {4,"Beyond the Sky","Aster","Blue Horizon","",201,true},
-        {5,"City Rain","North Avenue","Nightfall","",231,false},
-        {6,"Paper Satellites","Lunar Lines","First Light","",192,false},
-        {7,"Golden Hour","Mira Lane","Daydreams","",215,true},
-        {8,"After the Storm","The Wavelength","Echoes","",246,false}
-    };
-    state.playlists={{1,"Late night",{1,3,5}},{2,"Focus",{2,4,7}}};
-    state.queue={2,4};
-    state.currentTrackId=1;
-    state.status="Demo mode: no audio engine connected. Controls update preview state.";
-
-    while(!WindowShouldClose()) {
-        // Demo timer, NOT real audio playback. Replace with actual audio position.
-        if(state.playing) {
-            if(auto* t=FindTrack(state,state.currentTrackId)) {
-                if(t->duration>0) {
-                    state.position+=GetFrameTime();
-                    if(state.position>=t->duration) {
-                        if(state.repeat) state.position=0;
-                        else Step(state,1);
-                    }
-                }
+    void Browse(SearchField field, const char* term, bool exact = false)
+    {
+        int count = 0;
+        for (const Track& track : library.tracks)
+        {
+            if (exact ? _stricmp(track.category, term) == 0 : Matches(track, field, term))
+            {
+                track.Display();
+                ++count;
             }
         }
-
-        BeginDrawing();
-        auto actions=ui.Draw(state);
-        EndDrawing();
-
-        // YOUR BACKEND CONNECTION POINT:
-        for(const auto& action:actions) HandleAction(state,action);
+        cout << count << " track(s).\n";
+        if (count)
+            Actions(Pick());
     }
 
-    CloseWindow();
-    return 0;
+    void Categories()
+    {
+        DynamicArray<const char*> names;
+        for (const Track& track : library.tracks)
+        {
+            bool found = false;
+            for (const char* name : names)
+                if (!_stricmp(name, track.category))
+                    found = true;
+            if (!found)
+            {
+                names.Add(track.category);
+                cout << names.Size() << "  " << track.category << '\n';
+            }
+        }
+        if (names.IsEmpty())
+            return;
+        int choice = console.Ask("Category number (0 back) > ");
+        if (choice > 0 && choice <= names.Size())
+            Browse(Category, names[choice - 1], true);
+    }
+
+    void Search()
+    {
+        int option = console.Ask("1 Live title   2 Title   3 Artist   4 Category   0 Back > ");
+        if (option == 1)
+            Actions(library.Get(console.Complete(library)));
+        else if (option >= 2 && option <= 4)
+        {
+            char query[TitleSize];
+            console.Read("Contains > ", query, sizeof query);
+            if (*query)
+                Browse(option == 2 ? Title : option == 3 ? Artist : Category, query);
+        }
+    }
+
+    bool Path(char (&path)[PathSize], bool folder, int editingID = 0)
+    {
+        char input[PathSize];
+        console.Read(folder ? "Folder > " : "File path or HTTP(S) URL > ", input, sizeof input);
+        size_t length = strlen(input);
+        if (length >= 2 && *input == '"' && input[length - 1] == '"')
+        {
+            input[length - 1] = 0;
+            memmove(input, input + 1, length - 1);
+        }
+        if (!*input)
+            return editingID != 0;
+        if (!folder && IsURL(input))
+            Copy(path, input);
+        else if (!LocalPath(input, path, folder))
+        {
+            cout << "Path missing, too long or unsupported.\n";
+            return false;
+        }
+        if (!folder && library.Duplicate(path, editingID))
+        {
+            cout << "That path is already in the library.\n";
+            return false;
+        }
+        return true;
+    }
+
+    template <int N>
+    void Prompt(const char* label, char (&value)[N])
+    {
+        char input[N];
+        cout << label << " [" << value << "]";
+        console.Read(" > ", input, N);
+        if (*input)
+            Copy(value, input);
+    }
+
+    void Edit(Track* original = nullptr)
+    {
+        Track track;
+        if (original)
+        {
+            track = *original;
+            cout << "Enter keeps the current value.\n" << track.path << '\n';
+        }
+        if (!Path(track.path, false, track.id))
+            return;
+        if (!original)
+        {
+            const char* name = strrchr(track.path, IsURL(track.path) ? '/' : '\\');
+            if (name && !Copy(track.title, name + 1))
+                Copy(track.title, "Untitled");
+            char* dot = strrchr(track.title, '.');
+            if (dot)
+                *dot = 0;
+            if (!*track.title)
+                Copy(track.title, "Untitled");
+        }
+        else if (strcmp(original->path, track.path))
+            track.duration[0] = 0;
+        Prompt("Title", track.title);
+        Prompt("Artist", track.artist);
+        Prompt("Category", track.category);
+        Prompt("Duration (m:ss, optional)", track.duration);
+        if (original)
+        {
+            if (player.Current() == track.id && strcmp(original->path, track.path))
+                player.Stop();
+            track.plays = original->plays;
+            *original = track;
+        }
+        else if (!library.Add(track))
+        {
+            cout << "No free track ID.\n";
+            return;
+        }
+        library.SaveTracks();
+        cout << "Saved ";
+        (original ? *original : library.tracks[library.tracks.Size() - 1]).Display();
+    }
+
+    void Import()
+    {
+        char folder[PathSize], category[128];
+        if (!Path(folder, true))
+            return;
+        console.Read("Category for this batch [Uncategorized] > ", category, sizeof category);
+        int skipped = 0;
+        int added = library.Import(folder, category, skipped);
+        cout << "Imported " << added << ". Skipped " << skipped << " duplicate or inaccessible entries.\n";
+    }
+
+    void Remove()
+    {
+        Track* track = Pick();
+        if (!track)
+            return;
+        track->Display();
+        if (console.Ask("Remove from library and playlists? File stays on disk. 1 Yes   0 Cancel > ") == 1)
+        {
+            player.Forget(track->id);
+            library.Remove(track->id);
+            cout << "Removed.\n";
+        }
+    }
+
+    Playlist* ChooseList()
+    {
+        for (int i = 0; i < library.lists.Size(); ++i)
+        {
+            Playlist* list = library.lists[i];
+            cout << i + 1 << "  " << list->name << " (" << list->tracks.size << ")\n";
+        }
+        int choice = console.Ask("Playlist number (0 to create) > ");
+        if (choice > 0 && choice <= library.lists.Size())
+            return library.lists[choice - 1];
+        if (choice != 0)
+            return nullptr;
+        char name[128];
+        console.Read("New playlist name (blank cancels) > ", name, sizeof name);
+        if (!*name || library.FindList(name))
+        {
+            cout << "Enter a unique name to create a playlist.\n";
+            return nullptr;
+        }
+        Playlist* list = new Playlist;
+        Copy(list->name, name);
+        library.lists.Add(list);
+        library.SaveLists();
+        return list;
+    }
+
+    void Playlists()
+    {
+        Playlist* list = ChooseList();
+        if (!list)
+            return;
+        DoublyLinkedList& tracks = list->tracks;
+        while (true)
+        {
+            cout << "\nPlaylist | " << list->name << '\n';
+            int position = 0;
+            for (PlaylistNode* node = tracks.head; node; node = node->next)
+            {
+                cout << ++position << ". ";
+                library.Get(node->id)->Display();
+            }
+            int option = console.Ask("1 Add   2 Remove   3 Move   4 Play   5 Queue all   6 Rename   7 Delete   0 Back > ");
+            if (option == 0)
+                return;
+            if (option == 1)
+            {
+                Track* track = Pick();
+                if (track)
+                    tracks.Append(track->id);
+            }
+            else if (option == 2)
+            {
+                PlaylistNode* node = tracks.At(console.Ask("Position to remove > "));
+                if (node)
+                    tracks.Remove(node);
+                else
+                    cout << "Invalid position.\n";
+            }
+            else if (option == 3)
+            {
+                int from = console.Ask("From position > ");
+                if (!tracks.Move(from, console.Ask("To position > ")))
+                    cout << "Invalid position.\n";
+            }
+            else if (option == 4 || option == 5)
+            {
+                if (!tracks.head)
+                {
+                    cout << "Playlist is empty.\n";
+                    continue;
+                }
+                if (option == 4)
+                    player.ClearQueue();
+                for (PlaylistNode* node = tracks.head; node; node = node->next)
+                    player.queue.EnQueue(node->id);
+                if (option == 4)
+                    player.Next();
+                else
+                    cout << "Added playlist to queue.\n";
+                return;
+            }
+            else if (option == 6)
+            {
+                char name[128];
+                console.Read("New name > ", name, sizeof name);
+                Playlist* other = library.FindList(name);
+                if (*name && (!other || other == list))
+                    Copy(list->name, name);
+                else
+                    cout << "Name empty or already in use.\n";
+            }
+            else if (option == 7 && console.Ask("Delete playlist? 1 Yes   0 Cancel > ") == 1)
+            {
+                for (int i = 0; i < library.lists.Size(); ++i)
+                    if (library.lists[i] == list)
+                    {
+                        library.lists.RemoveAt(i);
+                        break;
+                    }
+                delete list;
+                library.SaveLists();
+                return;
+            }
+            else
+                continue;
+            library.SaveLists();
+        }
+    }
+
+    void Queue()
+    {
+        while (true)
+        {
+            cout << "\nUp next (" << player.queue.GetSize() << ")\n";
+            int i = 0;
+            for (const NodeQueue<int>* node = player.queue.First(); node; node = node->next)
+            {
+                cout << ++i << ". ";
+                library.Get(node->data)->Display();
+            }
+            int option = console.Ask("1 Add   2 Remove   3 Play next   4 Reverse   5 Clear   0 Back > ");
+            if (option == 0)
+                return;
+            if (option == 1)
+            {
+                Track* track = Pick();
+                if (track)
+                    player.queue.EnQueue(track->id);
+            }
+            if (option == 2 && !player.queue.RemoveAt(console.Ask("Position > ")))
+                cout << "Invalid position.\n";
+            if (option == 3)
+                player.Next();
+            if (option == 4)
+                player.queue.Reverse();
+            if (option == 5)
+                player.ClearQueue();
+        }
+    }
+
+    void Controls()
+    {
+        while (true)
+        {
+            player.Tick();
+            cout << '\n' << player.Status() << " | Volume " << player.volume
+                 << " | Shuffle " << (player.shuffle ? "on" : "off")
+                 << " | Repeat track " << (player.repeat ? "on" : "off") << '\n';
+            if (player.Current())
+                library.Get(player.Current())->Display();
+            switch (console.Ask("1 Play ID   2 Pause/resume   3 Stop   4 Previous   5 Next\n"
+                                "6 Volume    7 Shuffle        8 Repeat   9 Refresh   0 Back > "))
+            {
+            case 0: return;
+            case 1:
+                if (Track* track = Pick())
+                    player.Play(track->id);
+                break;
+            case 2: player.Pause(); break;
+            case 3: player.Stop(); break;
+            case 4: player.Previous(); break;
+            case 5: player.Next(); break;
+            case 6: player.Volume(console.Ask("Volume (0-100) > ")); break;
+            case 7: player.shuffle = !player.shuffle; break;
+            case 8: player.repeat = !player.repeat; break;
+            }
+        }
+    }
+
+    void History()
+    {
+        int count = 0;
+        for (const NodeSLL<int>* node = player.history.First(); node; node = node->next)
+            if (Track* track = library.Get(node->data))
+            {
+                track->Display();
+                ++count;
+            }
+        if (count)
+            Actions(Pick());
+        else
+            cout << "No listening history this session.\n";
+    }
+
+    void MostPlayed()
+    {
+        MaxHeap<int> heap(library.tracks.Size());
+        for (const Track& track : library.tracks)
+            if (track.plays)
+                heap.insert(track.plays, track.id);
+        if (heap.IsEmpty())
+        {
+            cout << "No plays recorded yet.\n";
+            return;
+        }
+        for (int i = 0; i < 10 && !heap.IsEmpty(); ++i)
+            library.Get(heap.ExtractMax())->Display();
+        Actions(Pick());
+    }
+
+public:
+    int Run()
+    {
+        if (!library.Load())
+            return 1;
+        while (true)
+        {
+            cout << "\n============================================\n"
+                 << "  AUDIO LIBRARY   |   " << library.tracks.Size() << " tracks   |   "
+                 << player.queue.GetSize() << " queued\n"
+                 << "============================================\n"
+                 << "  1  View all audio        7  Remove audio\n"
+                 << "  2  Search audio          8  Playlists\n"
+                 << "  3  Browse categories     9  Playback queue\n"
+                 << "  4  Add file or URL      10  Now playing\n"
+                 << "  5  Import folder        11  Listening history\n"
+                 << "  6  Edit details         12  Most played\n"
+                 << "  0  Exit\n";
+            switch (console.Ask("Choice > "))
+            {
+            case 0: return 0;
+            case 1: Browse(Title, ""); break;
+            case 2: Search(); break;
+            case 3: Categories(); break;
+            case 4: Edit(); break;
+            case 5: Import(); break;
+            case 6:
+                if (Track* track = Pick())
+                    Edit(track);
+                break;
+            case 7: Remove(); break;
+            case 8: Playlists(); break;
+            case 9: Queue(); break;
+            case 10: Controls(); break;
+            case 11: History(); break;
+            case 12: MostPlayed(); break;
+            default: cout << "Enter a number from 0 to 12.\n";
+            }
+        }
+    }
+};
+
+int main()
+{
+    UINT oldOutput = GetConsoleOutputCP();
+    SetConsoleOutputCP(CP_UTF8);
+    srand((unsigned)time(nullptr));
+    int result = 0;
+    try
+    {
+        App app;
+        result = app.Run();
+    }
+    catch (int) {} // End of redirected input
+    catch (const char* error)
+    {
+        std::cerr << error << '\n';
+        result = 1;
+    }
+    SetConsoleOutputCP(oldOutput);
+    return result;
 }

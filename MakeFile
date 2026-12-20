@@ -1,42 +1,9 @@
 SHELL := cmd.exe
 .SHELLFLAGS := /C
-
-CXX := cl
-CXXFLAGS := /nologo /std:c++17 /EHsc /MD /W3
-
-INCLUDES := /I libs\include
-
-LIBS := /LIBPATH:libs\lib raylib.lib winmm.lib \
-        gdi32.lib opengl32.lib user32.lib shell32.lib
-
-SOURCES := src/main.cpp \
-           $(wildcard src/utils/*.cpp) \
-           $(wildcard src/algorithms/*.cpp)
-
-HEADERS := $(wildcard src/*.hpp src/*/*.h src/*/*.hpp)
-
-TARGET := build/MusicLibrary.exe
-
-.PHONY: all run clean rebuild
-
-all: $(TARGET)
-
-$(TARGET): $(SOURCES) $(HEADERS)
-	@if not exist build mkdir build
-	$(CXX) $(CXXFLAGS) $(INCLUDES) /Fo:build/ /Fe:$(TARGET) $(SOURCES) /link $(LIBS)
-
+.PHONY: all run test
+all:
+	build.cmd
 run: all
-	@.\build\MusicLibrary.exe
-
-clean:
-	@if exist build rmdir /s /q build
-
-rebuild: clean
-	@$(MAKE) all
-
-	.PHONY: test
-
+	build\MusicLibrary.exe
 test:
-	@if not exist build mkdir build
-	$(CXX) $(CXXFLAGS) /Fo:build/dsa_demo.obj /Fe:build/dsa_demo.exe tests/dsa_demo.cpp
-	@.\build\dsa_demo.exe
+	build.cmd test

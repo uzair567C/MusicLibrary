@@ -2,6 +2,11 @@
 build/
 src/build/
 
+#sample folder
+cpp/
+cpp
+.vscode/
+
 # Compiled files
 *.exe
 *.obj
@@ -13,3 +18,21 @@ src/build/
 CMakeCache.txt
 CMakeFiles/
 cmake_install.cmake
+Makefile
+
+
+# Build outputs and compiler files
+build/
+*.exe
+*.obj
+*.pdb
+*.ilk
+*.log
+
+# Audio and media files
+*.mp3
+*.wav
+*.WAV
+*.mp4
+*.part
+data\naats\*.mp3

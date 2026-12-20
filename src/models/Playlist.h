@@ -1,43 +1,51 @@
-#ifndef PLAYLIST_H
-#define PLAYLIST_H
-
-#include <string>
+#pragma once
+#include <cstring>
 #include <iostream>
+#include "../data_structures/doublylinkedlist.h"
 
-class Song
+const int PathSize = 4096;
+const int TitleSize = 512;
+
+// Reject overlong text instead of silently shortening paths or metadata.
+template <int N>
+bool Copy(char (&dest)[N], const char* source)
 {
-private:
-    std::string Title, Artist, FilePath, Duration;
-    int PlayCount;
+    if (strlen(source) >= N)
+        return false;
+    strcpy_s(dest, N, source);
+    return true;
+}
 
-public:
-    Song(std::string _Title = "Unknown", std::string _Artist = "Unknown", std::string _FilePath = "Unknown", std::string _Duration = "00:00", int _PlayCount = 0) : Title(_Title), Artist(_Artist), FilePath(_FilePath), Duration(_Duration), PlayCount(_PlayCount) {}
-    std::string GetTitle() const { return Title; }
-    std::string GetArtist() const { return Artist; }
-    std::string GetFilePath() const { return FilePath; }
-    std::string GetDuration() const { return Duration; }
-    int GetPlayCount() const { return PlayCount; }
+struct Track
+{
+    int id = 0;
+    char title[TitleSize] = {};
+    char artist[512] = {};
+    char path[PathSize] = {};
+    char duration[32] = {};
+    int plays = 0;
+    char category[128] = "Uncategorized";
 
-    void SetTitle(const std::string &_Title) { Title = _Title; }
-    void SetArtist(const std::string &_Artist) { Artist = _Artist; }
-    void SetFilePath(const std::string &_FilePath) { FilePath = _FilePath; }
-    void SetDuration(const std::string &_Duration) { Duration = _Duration; }
+    Track() = default;
+    Track(const char* name, const char* by, const char* file, const char* time, int count = 0)
+    {
+        Copy(title, name);
+        Copy(artist, by);
+        Copy(path, file);
+        Copy(duration, time);
+        plays = count;
+    }
 
-    void IncrementPlayCount() { PlayCount++; }
     void Display() const
     {
-        std::cout << Title << " - " << Artist << " [" << Duration << "] (Plays: " << PlayCount << ")\n";
+        std::cout << "#" << id << "  " << title << " - " << (artist[0] ? artist : "Unknown")
+                  << "  [" << category << "]  " << (duration[0] ? duration : "--:--")
+                  << "  Plays " << plays << '\n';
     }
 };
 
-///@brief Reusable Node for Doubly Linked List (Active Playlist)
-struct PlaylistNode
+struct Playlist
 {
-    Song *data;
-    PlaylistNode *next;
-    PlaylistNode *prev;
-
-    PlaylistNode(Song *s) : data(s), next(nullptr), prev(nullptr) {}
+    char name[128] = {};
+    DoublyLinkedList tracks;
 };
-
-#endif

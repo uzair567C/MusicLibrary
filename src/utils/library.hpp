@@ -1,44 +1,51 @@
-// TODO: Load song metadata, assign stable IDs and provide lookup. See TODO.md.
 #pragma once
-
 #include "../models/Playlist.h"
+#include "../data_structures/dynamicarray.h"
 #include "../data_structures/hashmap.h"
+
+bool IsURL(const char* path);
+bool LocalPath(const char* input, char (&path)[PathSize], bool directory = false);
+int Number(const char* text); // -1 means invalid.
 
 class MusicLibrary
 {
-private:
-    HashMap<Song> Songs;
-    int NextID = 1;
+    HashMap<int> index; // track ID -> position in the resizable array
+    int nextID = 1;
+    int ScanFolder(const char* folder, const char* category, int& skipped);
 
 public:
-    MusicLibrary() : Songs(20) {}
+    DynamicArray<Track> tracks;
+    DynamicArray<Playlist*> lists;
 
-    void AddSong(const Song& song)
+    ~MusicLibrary()
     {
-        Songs.Insert(NextID, song);
-        NextID++;
+        for (Playlist* list : lists)
+            delete list;
     }
 
-    const Song* GetSong(int id) const
+    Track* Get(int id)
     {
-        return Songs.Get(id);
+        const int* position = index.Get(id);
+        return position ? &tracks[*position] : nullptr;
     }
 
-    int GetCount() const
+    Playlist* FindList(const char* name)
     {
-        return static_cast<int>(Songs.GetCount());
+        for (Playlist* list : lists)
+            if (_stricmp(list->name, name) == 0)
+                return list;
+        return nullptr;
     }
 
-    bool LoadCSV(const std::string& path);
-
-    void Display() const
-    {
-        for (int i = 1; i < NextID; i++)
-        {
-            const Song* song = Songs.Get(i);
-
-            if (song != nullptr)
-                song->Display();
-        }
-    }
+    bool Add(Track track);
+    bool Duplicate(const char* path, int exceptID = 0) const;
+    void Remove(int id);
+    int Import(const char* folder, const char* category, int& skipped);
+    bool Load();
+    void SaveTracks() const;
+    void SaveLists() const;
 };
+
+enum SearchField { Title, Artist, Category, Prefix };
+bool Matches(const Track& track, SearchField field, const char* query);
+void Suggestions(const MusicLibrary& library, const char* query, DynamicArray<int>& ids);

@@ -1,106 +1,83 @@
-#ifndef QUEUESLL_H
-#define QUEUESLL_H
+#pragma once
 
-#include <iostream>
-
-/// @brief Represents a single node in a singly linked list queue.
-/// @tparam T The type of data stored in the node.
 template <typename T>
 struct NodeQueue
 {
     T data;
-    NodeQueue *next;
-    NodeQueue(const T &_data) : data(_data), next(nullptr) {}
+    NodeQueue* next;
+    NodeQueue(const T& value) : data(value), next(nullptr) {}
 };
 
-/// @brief A singly linked list implementation of a queue.
-/// @tparam T The type of data stored in the queue.
 template <typename T>
 class QueueSLL
 {
 private:
-    NodeQueue<T> *front;
-    NodeQueue<T> *rear;
+    NodeQueue<T>* front;
+    NodeQueue<T>* rear;
     int size;
 
 public:
-    /// @brief Initializes an empty queue.
-    QueueSLL() : front(nullptr), rear(nullptr) { size = 0; }
+    QueueSLL() : front(nullptr), rear(nullptr), size(0) {}
     QueueSLL(const QueueSLL&) = delete;
     QueueSLL& operator=(const QueueSLL&) = delete;
 
-    /// @brief Returns the number of elements in the queue.
-    /// @return The number of elements in the queue.
-    int GetSize() const
-    {
-        return size;
-    }
+    int GetSize() const { return size; }
+    bool IsEmpty() const { return front == nullptr; }
+    T Peek() const { return front ? front->data : T(); }
+    const NodeQueue<T>* First() const { return front; }
 
-    /// @brief Adds an element to the rear of the queue.
-    /// @param data The data to be added.
-    void EnQueue(const T &data)
+    void EnQueue(const T& data)
     {
+        NodeQueue<T>* added = new NodeQueue<T>(data);
         if (rear == nullptr)
-        {
-            rear = new NodeQueue<T>(data);
-            size++;
-            front = rear;
-            return;
-        }
-        NodeQueue<T> *NewNode = new NodeQueue<T>(data);
-        rear->next = NewNode;
-        size++;
-        rear = rear->next;
+            front = added;
+        else
+            rear->next = added;
+        rear = added;
+        ++size;
     }
 
-    /// @brief Removes an element from the front of the queue. Dont forget to Peek() before DeQueue() to get the data of the element being removed.
-    /// @brief The data to be removed.
     void DeQueue()
     {
         if (front == nullptr)
-        {
-            std::cout << "Nothing to DeQueue." << std::endl;
-        }
-        else if (front == rear)
-        {
-            delete front;
-            size = 0;
-            front = nullptr;
+            return;
+        NodeQueue<T>* temp = front;
+        front = front->next;
+        delete temp;
+        if (!front)
             rear = nullptr;
-        }
-        else
-        {
-            NodeQueue<T> *temp = front;
-            front = front->next;
-            size--;
-            delete temp;
-        }
+        --size;
     }
 
-    /// @brief Returns the data of the element at the front of the queue without removing it.
-    /// @return The data of the element at the front of the queue.
-    T Peek()const
+    // A position is one-based, as in the queue menu.
+    bool RemoveAt(int position)
     {
-        if (front == nullptr)
+        if (position < 1 || position > size)
+            return false;
+        if (position == 1)
         {
-            std::cout << "Nothing to Peek" << std::endl;
-            return T();
+            DeQueue();
+            return true;
         }
-        return front->data;
+        NodeQueue<T>* before = front;
+        for (int i = 2; i < position; ++i)
+            before = before->next;
+        NodeQueue<T>* removed = before->next;
+        before->next = removed->next;
+        if (removed == rear)
+            rear = before;
+        delete removed;
+        --size;
+        return true;
     }
 
-    /// @brief Reverses the order of the elements in the queue.
-    void Reverse()
-    {
-        if (front == nullptr || rear == nullptr)
-        {
-            std::cout << "Reverse Not Possible" << std::endl;
+    void Reverse() {
+        if (front == nullptr || rear == nullptr) {
             return;
         }
-        NodeQueue<T> *prev = nullptr, *current = front, *next = nullptr;
+        NodeQueue<T>* prev = nullptr, * current = front, * next = nullptr;
         rear = front;
-        while (current != nullptr)
-        {
+        while (current != nullptr) {
             next = current->next;
             current->next = prev;
             prev = current;
@@ -109,20 +86,9 @@ public:
         front = prev;
     }
 
-    /// @brief Checks if the queue is empty.
-    bool IsEmpty()const
-    {
-        return front == nullptr;
-    }
-
-    /// @brief Destructor for the queue.
-    ~QueueSLL()
-    {
-        while (front != nullptr)
-        {
+    ~QueueSLL() {
+        while (front != nullptr) {
             DeQueue();
         }
     }
 };
-
-#endif // QUEUESLL_H
